@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Відривний стікер справ</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Nunito:wght@500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:transparent;overflow:hidden}
+body{display:flex;align-items:center;justify-content:center;padding:16px;font-family:Nunito,system-ui,sans-serif;color:#453a1f}
+.pad{position:relative;width:min(100%,340px,calc(100vh - 36px));min-width:220px;aspect-ratio:1}
+.under,.note{position:absolute;inset:0;border-radius:3px 3px 18px 3px}
+.under{background:#f5da72;box-shadow:0 2px 5px rgba(80,60,10,.18)}
+.u1{transform:translate(3px,4px) rotate(1.2deg)}
+.u2{transform:translate(1px,8px) rotate(-1.4deg);background:#edd062}
+.note{background:linear-gradient(175deg,#f9e48b 0 34px,#ffeb99 35px,#ffe681);box-shadow:0 6px 14px rgba(80,60,10,.2);display:flex;flex-direction:column;padding:14px 18px 18px;transform-origin:15% 0}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;opacity:.75}
+.task{flex:1;min-height:0;overflow-y:auto;display:flex;margin:8px 0}
+.task p{margin:auto;text-align:center;font:700 clamp(24px,9vmin,38px)/1.15 Caveat,cursive;overflow-wrap:anywhere;width:100%}
+button{font:700 14px Nunito,system-ui,sans-serif;color:inherit;cursor:pointer;border:0;background:none;border-radius:99px}
+button:focus-visible,textarea:focus-visible{outline:2px solid #6b5310;outline-offset:2px}
+.done{background:#453a1f;color:#fff3bd;padding:11px 16px}
+.done:active{transform:scale(.97)}
+.icon{padding:4px 8px;font-size:17px}
+.tear{animation:tear .65s cubic-bezier(.5,0,.8,.4) forwards;pointer-events:none;z-index:3}
+@keyframes tear{
+ 20%{transform:rotate(-4deg) translateY(4px)}
+ 45%{transform:rotate(7deg) translate(8px,12px)}
+ 100%{transform:rotate(24deg) translate(55%,110%);opacity:0}
+}
+@media (prefers-reduced-motion:reduce){.tear{animation:fade .2s forwards}@keyframes fade{to{opacity:0}}}
+.editor{position:absolute;inset:0;z-index:5;background:#fffbe6;border-radius:3px 3px 18px 3px;box-shadow:0 6px 18px rgba(80,60,10,.25);padding:14px;display:flex;flex-direction:column;gap:8px}
+[hidden]{display:none!important}
+textarea{flex:1;min-height:0;resize:none;border:1px solid #e3d28c;border-radius:8px;padding:10px;background:#fff;color:inherit;font:500 16px/1.4 Nunito,system-ui,sans-serif}
+.row{display:flex;gap:6px;justify-content:space-between}
+.clear{font-size:12px;opacity:.7}
+</style>
+</head>
+<body>
+<main class="pad" id="pad">
+  <div class="under u2"></div>
+  <div class="under u1"></div>
+  <section class="note" id="note">
+    <div class="top"><span id="count"></span><button class="icon" id="open" aria-label="Додати справи" title="Додати справи">✎</button></div>
+    <div class="task" aria-live="polite"><p id="text"></p></div>
+    <button class="done" id="done"></button>
+  </section>
+  <div class="editor" id="editor" hidden>
+    <label for="input"><b>Нові справи</b>, кожна з нового рядка</label>
+    <textarea id="input" placeholder="Помити чашку&#10;Відповісти на лист"></textarea>
+    <div class="row">
+      <button id="close">Закрити</button>
+      <button class="done" id="add">Додати в стопку</button>
+    </div>
+    <button class="clear" id="clear">Очистити всю стопку</button>
+  </div>
+</main>
+<script>
+const KEY = 'tearoff-todo-v1';
+const $ = id => document.getElementById(id);
+let tasks = [], busy = false, armed = false;
+
+function load(){
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(d)) tasks = d; } catch(e){}
+}
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify(tasks)); }
+  catch(e){ $('count').textContent = 'Не вдалося зберегти'; }
+}
+function render(){
+  const n = tasks.length;
+  $('text').textContent = n ? tasks[0] : 'Усі стікери відірвано! Час відпочити ✨';
+  $('count').textContent = 'Залишилось: ' + n;
+  $('done').textContent = n ? 'Відірвати ✓' : '+ Додати справи';
+  document.querySelector('.u1').hidden = n < 2;
+  document.querySelector('.u2').hidden = n < 3;
+}
+function openEditor(){ $('editor').hidden = false; $('input').focus(); }
+function closeEditor(){ $('editor').hidden = true; disarm(); }
+function disarm(){ armed = false; $('clear').textContent = 'Очистити всю стопку'; }
+
+$('done').onclick = () => {
+  if (busy) return;
+  if (!tasks.length) return openEditor();
+  busy = true;
+  // копія верхнього аркуша відлітає, а під нею вже наступний
+  const ghost = $('note').cloneNode(true);
+  ghost.removeAttribute('id');
+  ghost.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+  ghost.classList.add('tear');
+  ghost.setAttribute('aria-hidden','true');
+  tasks.shift(); save(); render();
+  $('pad').appendChild(ghost);
+  setTimeout(() => { ghost.remove(); busy = false; }, 700);
+};
+$('open').onclick = openEditor;
+$('close').onclick = closeEditor;
+$('add').onclick = () => {
+  const fresh = $('input').value.split('\n').map(s => s.trim()).filter(Boolean);
+  tasks.push(...fresh);
+  $('input').value = '';
+  closeEditor(); render(); save();
+};
+$('clear').onclick = () => {
+  if (!armed){ armed = true; $('clear').textContent = 'Точно очистити? Натисни ще раз'; return; }
+  tasks = []; save(); render(); closeEditor();
+};
+window.addEventListener('storage', () => { load(); render(); });
+load(); render();
+</script>
+</body>
+</html>
