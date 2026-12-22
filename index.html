@@ -8,20 +8,22 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:transparent;overflow:hidden}
-body{display:flex;align-items:center;justify-content:center;padding:16px;font-family:Nunito,system-ui,sans-serif;color:#453a1f}
+body{display:flex;align-items:center;justify-content:center;padding:16px;font-family:Nunito,system-ui,sans-serif;color:#26272a}
 .pad{position:relative;width:min(100%,340px,calc(100vh - 36px));min-width:220px;aspect-ratio:1}
 .under,.note{position:absolute;inset:0;border-radius:3px 3px 18px 3px}
-.under{background:#f5da72;box-shadow:0 2px 5px rgba(80,60,10,.18)}
+.under{background:#b4b5b6;box-shadow:0 2px 5px rgba(0,0,0,.18)}
 .u1{transform:translate(3px,4px) rotate(1.2deg)}
-.u2{transform:translate(1px,8px) rotate(-1.4deg);background:#edd062}
-.note{background:linear-gradient(175deg,#f9e48b 0 34px,#ffeb99 35px,#ffe681);box-shadow:0 6px 14px rgba(80,60,10,.2);display:flex;flex-direction:column;padding:14px 18px 18px;transform-origin:15% 0}
+.u2{transform:translate(1px,8px) rotate(-1.4deg);background:#9d9ea1}
+.note{background:linear-gradient(175deg,#c9cac9 0 34px,#dcddda 35px,#d3d4d2);box-shadow:0 6px 14px rgba(0,0,0,.2);display:flex;flex-direction:column;padding:14px 18px 18px;transform-origin:15% 0}
 .top{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;opacity:.75}
 .task{flex:1;min-height:0;overflow-y:auto;display:flex;margin:8px 0}
 .task p{margin:auto;text-align:center;font:700 clamp(24px,9vmin,38px)/1.15 Caveat,cursive;overflow-wrap:anywhere;width:100%}
 button{font:700 14px Nunito,system-ui,sans-serif;color:inherit;cursor:pointer;border:0;background:none;border-radius:99px}
-button:focus-visible,textarea:focus-visible{outline:2px solid #6b5310;outline-offset:2px}
-.done{background:#453a1f;color:#fff3bd;padding:11px 16px}
+button:focus-visible,textarea:focus-visible{outline:2px solid #6d7f99;outline-offset:2px}
+.done{background:#26272a;color:#f4f4f2;padding:11px 16px}
 .done:active{transform:scale(.97)}
+.actions{display:flex;flex-direction:column;gap:2px}
+.later{padding:6px;opacity:.75}
 .icon{padding:4px 8px;font-size:17px}
 .tear{animation:tear .65s cubic-bezier(.5,0,.8,.4) forwards;pointer-events:none;z-index:3}
 @keyframes tear{
@@ -30,9 +32,9 @@ button:focus-visible,textarea:focus-visible{outline:2px solid #6b5310;outline-of
  100%{transform:rotate(24deg) translate(55%,110%);opacity:0}
 }
 @media (prefers-reduced-motion:reduce){.tear{animation:fade .2s forwards}@keyframes fade{to{opacity:0}}}
-.editor{position:absolute;inset:0;z-index:5;background:#fffbe6;border-radius:3px 3px 18px 3px;box-shadow:0 6px 18px rgba(80,60,10,.25);padding:14px;display:flex;flex-direction:column;gap:8px}
+.editor{position:absolute;inset:0;z-index:5;background:#d8d9d7;border-radius:3px 3px 18px 3px;box-shadow:0 6px 18px rgba(0,0,0,.25);padding:14px;display:flex;flex-direction:column;gap:8px}
 [hidden]{display:none!important}
-textarea{flex:1;min-height:0;resize:none;border:1px solid #e3d28c;border-radius:8px;padding:10px;background:#fff;color:inherit;font:500 16px/1.4 Nunito,system-ui,sans-serif}
+textarea{flex:1;min-height:0;resize:none;border:1px solid #a9aaac;border-radius:8px;padding:10px;background:#ececea;color:inherit;font:500 16px/1.4 Nunito,system-ui,sans-serif}
 .row{display:flex;gap:6px;justify-content:space-between}
 .clear{font-size:12px;opacity:.7}
 </style>
@@ -44,7 +46,10 @@ textarea{flex:1;min-height:0;resize:none;border:1px solid #e3d28c;border-radius:
   <section class="note" id="note">
     <div class="top"><span id="count"></span><button class="icon" id="open" aria-label="Додати справи" title="Додати справи">✎</button></div>
     <div class="task" aria-live="polite"><p id="text"></p></div>
-    <button class="done" id="done"></button>
+    <div class="actions">
+      <button class="done" id="done"></button>
+      <button class="later" id="later">Відкласти</button>
+    </div>
   </section>
   <div class="editor" id="editor" hidden>
     <label for="input"><b>Нові справи</b>, кожна з нового рядка</label>
@@ -73,6 +78,7 @@ function render(){
   $('text').textContent = n ? tasks[0] : 'Усі стікери відірвано! Час відпочити ✨';
   $('count').textContent = 'Залишилось: ' + n;
   $('done').textContent = n ? 'Відірвати ✓' : '+ Додати справи';
+  $('later').hidden = n < 2;
   document.querySelector('.u1').hidden = n < 2;
   document.querySelector('.u2').hidden = n < 3;
 }
@@ -93,6 +99,11 @@ $('done').onclick = () => {
   tasks.shift(); save(); render();
   $('pad').appendChild(ghost);
   setTimeout(() => { ghost.remove(); busy = false; }, 700);
+};
+$('later').onclick = () => {
+  if (busy || tasks.length < 2) return;
+  [tasks[0], tasks[1]] = [tasks[1], tasks[0]];
+  save(); render();
 };
 $('open').onclick = openEditor;
 $('close').onclick = closeEditor;
